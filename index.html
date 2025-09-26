@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>动物特征配对消消乐</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: "Arial", sans-serif;
+        }
+
+        body {
+            background-color: #f0f8ff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+        }
+
+        h1 {
+            color: #2c3e50;
+            margin-bottom: 30px;
+            text-align: center;
+        }
+
+        .game-container {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
+            width: 90%;
+            max-width: 900px;
+        }
+
+        .card {
+            background-color: #ecf0f1;
+            border-radius: 10px;
+            padding: 0;
+            height: 200px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            cursor: pointer;
+            box-shadow: 0 3px 6px rgba(0,0,0,0.1);
+            transition: all 0.3s ease;
+            border: 2px solid transparent;
+            overflow: hidden;
+        }
+
+        .card:hover {
+            box-shadow: 0 5px 10px rgba(0,0,0,0.15);
+        }
+
+        .card.selected {
+            border-color: #27ae60;
+            background-color: #e8f5e9;
+        }
+
+        .card.matched {
+            opacity: 0;
+            pointer-events: none;
+            transform: scale(0.95);
+            transition: all 0.5s ease;
+        }
+
+        /* 新增：不匹配时的闪烁动画 */
+        @keyframes redFlash {
+            0%, 100% { border-color: transparent; background-color: #ecf0f1; }
+            25%, 75% { border-color: #e74c3c; background-color: #fdedeb; }
+            50% { border-color: #c0392b; background-color: #fdc9c0; }
+        }
+
+        .card.mismatch {
+            animation: redFlash 0.5s ease-in-out;
+        }
+
+        .animal-icon {
+            width: 100%;
+            flex-grow: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            padding: 5px;
+        }
+
+        .animal-icon img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            border-radius: 5px;
+        }
+
+        /* 动物名称样式 */
+        .animal-name {
+            color: #2c3e50;
+            font-size: 16px;
+            font-weight: bold;
+            text-align: center;
+            padding: 5px;
+            background-color: #ecf0f1;
+            width: 100%;
+        }
+
+        .feature-text {
+            color: #2c3e50;
+            font-size: 18px;
+            font-weight: bold;
+            text-align: center;
+            line-height: 1.5;
+            padding: 20px 5px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+        }
+
+        .win-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.7);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+        }
+
+        .win-content {
+            background-color: white;
+            padding: 40px 60px;
+            border-radius: 15px;
+            text-align: center;
+        }
+
+        .win-content h2 {
+            color: #27ae60;
+            font-size: 40px;
+            margin-bottom: 20px;
+        }
+
+        .win-content button {
+            padding: 12px 25px;
+            background-color: #27ae60;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 18px;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+        }
+
+        .win-content button:hover {
+            background-color: #219653;
+        }
+    </style>
+</head>
+<body>
+    <h1>Animal & Feature Matching Game</h1>
+    <div class="game-container" id="gameContainer"></div>
+
+    <!-- 胜利弹窗 -->
+    <div class="win-modal" id="winModal">
+        <div class="win-content">
+            <h2>Game Win!</h2>
+            <button onclick="restartGame()">Play Again</button>
+        </div>
+    </div>
+
+    <script>
+        // 动物数据：名称、特征、GIF动图链接
+        const animals = [
+            {
+                name: "Kangaroo",
+                feature: "a strong tail",
+                gifUrl: "https://i.postimg.cc/3kGB81pr/Kangaroo.gif" // 拳击袋鼠
+            },
+            {
+                name: "Penguin",
+                feature: "a fat body and short legs",
+                gifUrl: "https://i.postimg.cc/nCg2fgXw/Penguin.gif" // 溜冰企鹅
+            },
+            {
+                name: "Parrot",
+                feature: "no arms or legs and a long tail",
+                gifUrl: "https://i.postimg.cc/LnnD7281/Parrot.gif" // 唱歌鹦鹉
+            },
+            {
+                name: "Swan",
+                feature: "two big wings",
+                gifUrl: "https://i.postimg.cc/67LfRQYD/Swan.gif" // 游泳白天鹅
+            },
+            {
+                name: "Rabbit",
+                feature: "two long ears",
+                gifUrl: "https://i.postimg.cc/QV6S0HhD/Rabbit.gif" // 画画小白兔
+            },
+            {
+                name: "Giraffe",
+                feature: "a long neck",
+                gifUrl: "https://i.postimg.cc/zLn0j7X2/giraffe.gif" // 吃树叶长颈鹿
+            }
+        ];
+
+        let cards = [];
+        let selectedCard = null;
+        let matchedPairs = 0;
+        let isProcessing = false; // 防止快速连续点击
+
+        // 初始化卡片数据
+        function initCards() {
+            cards = [];
+            // 生成动物卡片和特征卡片
+            animals.forEach(animal => {
+                // 动物卡片
+                cards.push({
+                    type: "animal",
+                    data: animal,
+                    matched: false,
+                    id: Math.random().toString(36).substr(2, 9)
+                });
+                // 特征卡片
+                cards.push({
+                    type: "feature",
+                    data: animal,
+                    matched: false,
+                    id: Math.random().toString(36).substr(2, 9)
+                });
+            });
+            // 打乱卡片顺序
+            cards.sort(() => Math.random() - 0.5);
+        }
+
+        // 渲染卡片到页面
+        function renderCards() {
+            const gameContainer = document.getElementById("gameContainer");
+            gameContainer.innerHTML = "";
+
+            cards.forEach((card, index) => {
+                const cardElement = document.createElement("div");
+                cardElement.className = `card ${card.matched ? 'matched' : ''}`;
+                cardElement.dataset.index = index;
+
+                if (card.type === "animal") {
+                    // 动物卡片内容（GIF动图）
+                    cardElement.innerHTML = `
+                        <div class="animal-icon">
+                            <img src="${card.data.gifUrl}" alt="${card.data.name}">
+                        </div>
+                        <div class="animal-name">${card.data.name}</div>
+                    `;
+                } else {
+                    // 特征卡片内容（加粗放大字体）
+                    cardElement.innerHTML = `
+                        <div class="feature-text">${card.data.feature}</div>
+                    `;
+                }
+
+                // 绑定点击事件
+                cardElement.addEventListener("click", () => selectCard(index));
+                gameContainer.appendChild(cardElement);
+            });
+        }
+
+        // 选中卡片逻辑
+        function selectCard(index) {
+            // 防止在处理动画时点击
+            if (isProcessing) return;
+            
+            const card = cards[index];
+            // 跳过已匹配或已选中的卡片
+            if (card.matched || (selectedCard !== null && selectedCard === index)) return;
+
+            const cardElements = document.querySelectorAll(".card");
+            const currentCardElement = cardElements[index];
+
+            if (selectedCard === null) {
+                // 第一次选中
+                selectedCard = index;
+                currentCardElement.classList.add("selected");
+            } else {
+                // 第二次选中，检查匹配
+                isProcessing = true; // 开始处理，防止再次点击
+                
+                const selectedCardElement = cardElements[selectedCard];
+                const selectedCardData = cards[selectedCard];
+                const currentCardData = card;
+
+                // 取消之前选中卡片的样式
+                selectedCardElement.classList.remove("selected");
+
+                // 检查是否匹配（不同类型+同一动物）
+                if (selectedCardData.type !== currentCardData.type && 
+                    selectedCardData.data.name === currentCardData.data.name) {
+                    // 匹配成功
+                    // 标记匹配状态
+                    cards[selectedCard].matched = true;
+                    cards[index].matched = true;
+                    selectedCardElement.classList.add("matched");
+                    currentCardElement.classList.add("matched");
+                    matchedPairs++;
+
+                    // 检查是否全部匹配
+                    if (matchedPairs === animals.length) {
+                        setTimeout(showWinModal, 500);
+                    }
+                    
+                    isProcessing = false; // 处理完成
+                } else {
+                    // 不匹配，添加闪烁效果
+                    selectedCardElement.classList.add("mismatch");
+                    currentCardElement.classList.add("mismatch");
+                    
+                    // 动画结束后移除闪烁类
+                    setTimeout(() => {
+                        selectedCardElement.classList.remove("mismatch");
+                        currentCardElement.classList.remove("mismatch");
+                        isProcessing = false; // 处理完成
+                    }, 500); // 与动画时长一致
+                }
+
+                // 重置选中状态
+                selectedCard = null;
+            }
+        }
+
+        // 显示胜利弹窗
+        function showWinModal() {
+            document.getElementById("winModal").style.display = "flex";
+        }
+
+        // 重启游戏
+        function restartGame() {
+            document.getElementById("winModal").style.display = "none";
+            matchedPairs = 0;
+            selectedCard = null;
+            isProcessing = false;
+            initCards();
+            renderCards();
+        }
+
+        // 初始化游戏
+        initCards();
+        renderCards();
+    </script>
+</body>
+</html>
